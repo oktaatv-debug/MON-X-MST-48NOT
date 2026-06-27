@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ADMIN MON AIRHORN V3</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#0d0d0d;color:#fff;margin:0;padding:18px}
+.container{max-width:1180px;margin:auto}
+.card{background:#171717;border:1px solid #333;border-radius:14px;padding:16px;margin-bottom:16px}
+h1{text-align:center;color:#f6b21a;margin-top:0}
+input,button{width:100%;padding:12px;margin:7px 0;border-radius:9px;font-size:14px}
+input{background:#090909;color:#fff;border:1px solid #444}
+button{background:#f6b21a;border:0;font-weight:bold;cursor:pointer}
+button:active{transform:scale(.98)}
+.blue{background:#1e88e5;color:#fff}.red{background:#e53935;color:#fff}.gray{background:#333;color:#fff}.green{background:#28a745;color:#fff}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.row2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.status{background:#101010;border:1px solid #333;border-radius:10px;padding:12px;color:#9eff9e;white-space:pre-line;overflow:auto;min-height:42px}
+.err{color:#ff8080}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #333;padding:8px;text-align:left}th{background:#222}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.tab{background:#222;color:#fff}.tab.active{background:#f6b21a;color:#111}
+.section{display:none}.section.active{display:block}
+.small{font-size:12px;color:#aaa}
+@media(max-width:780px){.row3,.row2,.tabs{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>ADMIN MON AIRHORN V3</h1>
+
+<div class="card" id="loginCard">
+  <h3>Login Admin</h3>
+  <input id="adminPass" type="password" placeholder="Password admin">
+  <button class="blue" type="button" id="loginBtn">MASUK ADMIN</button>
+  <div id="loginMsg" class="status">Masukkan ADMIN_PASSWORD dari Cloudflare.</div>
+</div>
+
+<div id="adminApp" style="display:none">
+  <div class="tabs">
+    <button class="tab active" type="button" data-tab="users">USER</button>
+    <button class="tab" type="button" data-tab="midi">MIDI</button>
+    <button class="tab" type="button" data-tab="info">INFO</button>
+  </div>
+
+  <div id="tab-users" class="section active">
+    <div class="card">
+      <h3>Tambah User</h3>
+      <div class="row3">
+        <input id="no" type="number" value="2" placeholder="Nomor">
+        <input id="code" placeholder="Kode contoh MON-0002" style="text-transform:uppercase">
+        <input id="pin" placeholder="PIN auto jika kosong">
+      </div>
+      <div class="row3">
+        <input id="name" placeholder="Nama user">
+        <input id="expired" type="date">
+        <input id="maxDevice" type="number" value="2" min="1" placeholder="Max HP">
+      </div>
+      <div class="row3">
+        <button class="blue" type="button" id="generateBtn">GENERATE</button>
+        <button class="green" type="button" id="saveBtn">SIMPAN USER</button>
+        <button class="gray" type="button" id="refreshBtn">REFRESH</button>
+      </div>
+      <div id="addMsg" class="status">Belum ada aksi.</div>
+    </div>
+    <div class="card">
+      <h3>Daftar User</h3>
+      <input id="search" placeholder="Cari kode/nama...">
+      <div style="overflow:auto">
+        <table>
+          <thead><tr><th>Kode</th><th>PIN</th><th>Nama</th><th>Expired</th><th>Device</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="7">Belum dimuat.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-midi" class="section">
+    <div class="card">
+      <h3>Upload MIDI ke Cloudflare R2</h3>
+      <p class="small">Upload langsung dari admin. Tidak perlu GitHub untuk tambah lagu baru.</p>
+      <input id="midiFileUpload" type="file" accept=".mid,.midi,audio/midi">
+      <input id="midiTitle" placeholder="Judul lagu, kosongkan untuk ikut nama file">
+      <div class="row3">
+        <button class="green" type="button" id="uploadMidiBtn">UPLOAD MIDI</button>
+        <button class="gray" type="button" id="refreshMidiBtn">REFRESH MIDI</button>
+        <button class="blue" type="button" id="testMidiBtn">CEK PLAYLIST</button>
+      </div>
+      <div id="midiMsg" class="status">Belum ada aksi MIDI.</div>
+    </div>
+    <div class="card">
+      <h3>Daftar MIDI Online</h3>
+      <input id="midiSearch" placeholder="Cari MIDI...">
+      <div style="overflow:auto">
+        <table>
+          <thead><tr><th>Judul</th><th>File</th><th>Size</th><th>Aksi</th></tr></thead>
+          <tbody id="midiTbody"><tr><td colspan="4">Belum dimuat.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-info" class="section">
+    <div class="card">
+      <h3>Status Sistem</h3>
+      <div class="status">V3 R2 MIDI Upload aktif.
+Admin password dari ADMIN_PASSWORD.
+User database dari KV MON_USERS.
+MIDI database dari R2 MIDI_BUCKET.</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+let ADMIN_TOKEN = "";
+let USERS = {};
+let MIDIS = [];
+
+function $(id){ return document.getElementById(id); }
+function setText(id, text, isErr=false){ const e=$(id); e.innerText=text; e.classList.toggle("err", !!isErr); }
+function pad(n){ return String(n).padStart(4,"0"); }
+function randPin(){ return String(Math.floor(100000 + Math.random() * 900000)); }
+function clean(v){ return (v || "").trim().toUpperCase(); }
+function todayPlus(days){ const d=new Date(); d.setDate(d.getDate()+days); return d.toISOString().slice(0,10); }
+function escapeHtml(s){ return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;"); }
+function fmtSize(n){ n=Number(n||0); if(n>1024*1024) return (n/1024/1024).toFixed(2)+" MB"; if(n>1024) return (n/1024).toFixed(1)+" KB"; return n+" B"; }
+
+async function api(path, opt = {}){
+  const res = await fetch(path, { ...opt, headers:{ "X-Admin-Token":ADMIN_TOKEN, ...(opt.headers || {}) } });
+  let data; try{ data = await res.json(); }catch(e){ throw new Error("Response bukan JSON. Status: "+res.status); }
+  if(!data.ok) throw new Error(data.message || "API error");
+  return data;
+}
+
+async function adminLogin(){
+  setText("loginMsg","Mengecek password admin...");
+  try{
+    const data = await fetch("/api/admin/login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({password:$("adminPass").value}) }).then(r=>r.json());
+    if(!data.ok){ setText("loginMsg", data.message || "Login gagal", true); return; }
+    ADMIN_TOKEN = data.token;
+    sessionStorage.setItem("admin_token", ADMIN_TOKEN);
+    $("loginCard").style.display="none"; $("adminApp").style.display="block";
+    await loadUsers(); await loadMidis();
+  }catch(e){ setText("loginMsg","Error login: "+e.message,true); }
+}
+
+function switchTab(name){
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active", b.dataset.tab===name));
+  document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+  $("tab-"+name).classList.add("active");
+}
+
+function generate(){
+  const n=Number($("no").value||1);
+  if(!$("code").value) $("code").value="MON-"+pad(n);
+  if(!$("pin").value) $("pin").value=randPin();
+  if(!$("name").value) $("name").value="User "+pad(n);
+  if(!$("expired").value) $("expired").value=todayPlus(365);
+  if(!$("maxDevice").value) $("maxDevice").value=2;
+  setText("addMsg","Kode siap dibuat:\\nKode: "+$("code").value+"\\nPIN: "+$("pin").value+"\\nExpired: "+$("expired").value);
+}
+
+async function saveUser(){
+  setText("addMsg","Tombol SIMPAN USER diklik...");
+  try{
+    generate();
+    const user={ code:clean($("code").value), pin:$("pin").value.trim(), name:$("name").value.trim(), expired:$("expired").value, maxDevice:Number($("maxDevice").value||2), active:true };
+    if(!user.code) return setText("addMsg","Kode user belum diisi.",true);
+    if(!user.pin) return setText("addMsg","PIN belum diisi.",true);
+    setText("addMsg","Mengirim data user...");
+    await api("/api/admin/users", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(user) });
+    setText("addMsg","User berhasil disimpan:\\nKode: "+user.code+"\\nPIN: "+user.pin+"\\nExpired: "+user.expired);
+    $("no").value=Number($("no").value||1)+1; $("code").value=""; $("pin").value=""; $("name").value="";
+    await loadUsers();
+  }catch(e){ setText("addMsg","Gagal simpan: "+e.message,true); }
+}
+
+async function loadUsers(){
+  try{ const d=await api("/api/admin/users", {method:"GET"}); USERS=d.users||{}; renderUsers(); setText("addMsg","Daftar user dimuat. Total: "+Object.keys(USERS).length); }
+  catch(e){ $("tbody").innerHTML='<tr><td colspan="7">Gagal load: '+escapeHtml(e.message)+'</td></tr>'; setText("addMsg","Gagal load user: "+e.message,true); }
+}
+
+function renderUsers(){
+  const q=($("search").value||"").toLowerCase();
+  const keys=Object.keys(USERS).sort().filter(k=>k.toLowerCase().includes(q)||String((USERS[k]||{}).name||"").toLowerCase().includes(q));
+  if(!keys.length){ $("tbody").innerHTML='<tr><td colspan="7">Tidak ada user.</td></tr>'; return; }
+  $("tbody").innerHTML="";
+  keys.forEach(k=>{
+    const u=USERS[k]||{}, dev=Object.keys(u.devices||{}).length;
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><b>${escapeHtml(k)}</b></td><td>${escapeHtml(u.pin||"")}</td><td>${escapeHtml(u.name||"")}</td><td>${escapeHtml(u.expired||"")}</td><td>${dev}/${u.maxDevice||2}</td><td>${u.active===false?"BLOKIR":"AKTIF"}</td><td><button class="gray" data-copy="${escapeHtml(k)}">COPY</button><button data-toggle="${escapeHtml(k)}">${u.active===false?"AKTIFKAN":"BLOKIR"}</button><button class="blue" data-reset="${escapeHtml(k)}">RESET HP</button><button class="red" data-delete="${escapeHtml(k)}">HAPUS</button></td>`;
+    $("tbody").appendChild(tr);
+  });
+}
+
+async function toggleUser(k){ await api("/api/admin/users", {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:k,active:USERS[k].active===false})}); await loadUsers(); }
+async function resetDevice(k){ await api("/api/admin/users", {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:k,devices:{}})}); setText("addMsg","Device berhasil direset: "+k); await loadUsers(); }
+async function deleteUser(k){ if(!confirm("Hapus "+k+"?")) return; await api("/api/admin/users?code="+encodeURIComponent(k), {method:"DELETE"}); setText("addMsg","User dihapus: "+k); await loadUsers(); }
+function copyUser(k){ const u=USERS[k]||{}; const t="Kode akses: "+k+"\\nPIN: "+(u.pin||"")+"\\nExpired: "+(u.expired||""); navigator.clipboard.writeText(t); alert("Data dicopy:\\n\\n"+t); }
+
+async function uploadMidi(){
+  const file=$("midiFileUpload").files[0];
+  if(!file) return setText("midiMsg","Pilih file MIDI dulu.",true);
+  const title=($("midiTitle").value||file.name.replace(/\.(mid|midi)$/i,"")).trim();
+  setText("midiMsg","Mengupload MIDI...");
+  try{
+    const fd=new FormData();
+    fd.append("file", file);
+    fd.append("title", title);
+    const res=await fetch("/api/admin/midi", { method:"POST", headers:{"X-Admin-Token":ADMIN_TOKEN}, body:fd });
+    const data=await res.json();
+    if(!data.ok) throw new Error(data.message||"Upload gagal");
+    setText("midiMsg","Upload berhasil:\\n"+data.file.name);
+    $("midiFileUpload").value=""; $("midiTitle").value="";
+    await loadMidis();
+  }catch(e){ setText("midiMsg","Gagal upload: "+e.message,true); }
+}
+
+async function loadMidis(){
+  try{ const d=await api("/api/admin/midi", {method:"GET"}); MIDIS=d.files||[]; renderMidis(); setText("midiMsg","Daftar MIDI dimuat. Total: "+MIDIS.length); }
+  catch(e){ $("midiTbody").innerHTML='<tr><td colspan="4">Gagal load: '+escapeHtml(e.message)+'</td></tr>'; setText("midiMsg","Gagal load MIDI: "+e.message,true); }
+}
+
+function renderMidis(){
+  const q=($("midiSearch").value||"").toLowerCase();
+  const arr=MIDIS.filter(m=>String(m.name||"").toLowerCase().includes(q)||String(m.file||"").toLowerCase().includes(q));
+  if(!arr.length){ $("midiTbody").innerHTML='<tr><td colspan="4">Belum ada MIDI.</td></tr>'; return; }
+  $("midiTbody").innerHTML="";
+  arr.forEach(m=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${escapeHtml(m.name||"")}</td><td>${escapeHtml(m.file||"")}</td><td>${fmtSize(m.size)}</td><td><button class="gray" data-midicopy="${escapeHtml(m.file)}">COPY URL</button><button class="red" data-mididelete="${escapeHtml(m.file)}">HAPUS</button></td>`;
+    $("midiTbody").appendChild(tr);
+  });
+}
+
+async function deleteMidi(key){
+  if(!confirm("Hapus MIDI "+key+"?")) return;
+  try{ await api("/api/admin/midi?key="+encodeURIComponent(key), {method:"DELETE"}); setText("midiMsg","MIDI dihapus: "+key); await loadMidis(); }
+  catch(e){ setText("midiMsg","Gagal hapus MIDI: "+e.message,true); }
+}
+
+function copyMidiUrl(key){ navigator.clipboard.writeText(location.origin+"/api/midi/file?key="+encodeURIComponent(key)); alert("URL MIDI dicopy."); }
+async function testMidiPlaylist(){ try{ const d=await fetch("/api/midi/list?t="+Date.now()).then(r=>r.json()); setText("midiMsg","Playlist user terbaca. Total: "+((d.files||[]).length)); }catch(e){ setText("midiMsg","Gagal cek playlist: "+e.message,true); } }
+
+document.addEventListener("DOMContentLoaded", function(){
+  $("loginBtn").addEventListener("click", adminLogin);
+  $("generateBtn").addEventListener("click", generate);
+  $("saveBtn").addEventListener("click", saveUser);
+  $("refreshBtn").addEventListener("click", loadUsers);
+  $("search").addEventListener("input", renderUsers);
+  $("uploadMidiBtn").addEventListener("click", uploadMidi);
+  $("refreshMidiBtn").addEventListener("click", loadMidis);
+  $("testMidiBtn").addEventListener("click", testMidiPlaylist);
+  $("midiSearch").addEventListener("input", renderMidis);
+  document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+  $("tbody").addEventListener("click", function(e){
+    const b=e.target.closest("button"); if(!b) return;
+    if(b.dataset.copy) copyUser(b.dataset.copy);
+    if(b.dataset.toggle) toggleUser(b.dataset.toggle);
+    if(b.dataset.reset) resetDevice(b.dataset.reset);
+    if(b.dataset.delete) deleteUser(b.dataset.delete);
+  });
+  $("midiTbody").addEventListener("click", function(e){
+    const b=e.target.closest("button"); if(!b) return;
+    if(b.dataset.midicopy) copyMidiUrl(b.dataset.midicopy);
+    if(b.dataset.mididelete) deleteMidi(b.dataset.mididelete);
+  });
+  ADMIN_TOKEN=sessionStorage.getItem("admin_token")||"";
+  if(ADMIN_TOKEN){ $("loginCard").style.display="none"; $("adminApp").style.display="block"; loadUsers(); loadMidis(); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+MST AIRHORNTECH V3 - UPLOAD MIDI DARI ADMIN
+
+FITUR:
+- Base 48 NOT
+- Login online user
+- Admin panel user
+- Limit 2 HP
+- Upload MIDI langsung dari admin page
+- Hapus MIDI dari admin
+- Playlist user membaca MIDI dari Cloudflare R2
+
+WAJIB SETUP CLOUDFLARE:
+1. KV MON_USERS tetap seperti sebelumnya.
+2. Buat R2 bucket:
+   Cloudflare > R2 Object Storage > Create bucket
+   Nama bucket: mon-midi
+
+3. Karena project memakai wrangler.toml, binding R2 sudah ditulis:
+   binding = MIDI_BUCKET
+   bucket_name = mon-midi
+
+4. Pastikan Variables and secrets:
+   ADMIN_PASSWORD = password admin Anda
+
+5. Commit semua file ke GitHub lalu deploy ulang Cloudflare Pages.
+
+USER DEMO:
+MON-TEST-001 / 123456
+
+ADMIN:
+https://mst-airhorntech-fix.pages.dev/admin.html
+
+CARA UPLOAD MIDI:
+Admin login > tab MIDI > pilih file .mid > isi judul > UPLOAD MIDI.
+MIDI langsung muncul di playlist user tanpa upload GitHub lagi.
+
+CATATAN:
+Kalau upload MIDI gagal dengan pesan MIDI_BUCKET belum terhubung, pastikan bucket R2 bernama mon-midi sudah dibuat dan deploy ulang.
